@@ -14,7 +14,7 @@ export const POST = handle(async (req) => {
     throw err;
   }
   const ip = clientIp(req.headers);
-  enforceRateLimit("enquiry", ip);
+  await enforceRateLimit("enquiry", ip);
   const input = await readJson(req, enquirySchema, 32 * 1024);
   const result = await createEnquiry(input, { ipHash: hashIp(ip) });
   return ok(result, result.duplicate ? 200 : 201);

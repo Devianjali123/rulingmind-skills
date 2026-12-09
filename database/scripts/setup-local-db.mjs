@@ -11,7 +11,12 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { parseEnv } from "node:util";
-import { ROOT } from "./_shared.mjs";
+import { ROOT, cliOption } from "./_shared.mjs";
+
+if (cliOption("env") !== null) {
+  console.error("setup-local-db is for this computer only and always writes .env.local. It does not accept --env.");
+  process.exit(1);
+}
 
 const envPath = path.join(ROOT, ".env.local");
 const existing = fs.existsSync(envPath) ? parseEnv(fs.readFileSync(envPath, "utf8")) : {};

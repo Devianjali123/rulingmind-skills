@@ -56,6 +56,7 @@ proxy.ts            Per-request CSP nonce + admin cookie gate (Next.js 16 "proxy
 - [Setup](docs/SETUP.md) · [Database](docs/DATABASE.md) · [API](docs/API.md) · [Admin guide](docs/ADMIN-GUIDE.md)
 - [Security](docs/SECURITY.md) · [Privacy / DPDP](docs/PRIVACY-DPDP.md) · [Backup & recovery](docs/BACKUP-RECOVERY.md)
 - [Business inputs still needed](docs/SETUP-INPUTS.md) · [Security plan & tracker](SECURITY-PLAN.md)
+- [Deploying to Vercel](docs/DEPLOYMENT-VERCEL.md) · [Deployment checklist](docs/DEPLOYMENT-CHECKLIST.md)
 
 ## Important
 

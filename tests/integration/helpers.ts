@@ -31,6 +31,11 @@ export async function resetTestData() {
     "DELETE FROM admin_users",
   ])
     await run(sql);
+  // Shared rate-limit counts (migration 008), when that table exists.
+  const [{ n }] = await query<{ n: number }>(
+    "SELECT COUNT(*) AS n FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'rate_limit_hits'"
+  );
+  if (Number(n)) await run("DELETE FROM rate_limit_hits");
 }
 
 /** Insert an active admin with the given role and return a matching in-memory session. */

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Runs every database/seeds/*.sql file. Seeds are idempotent reference data
 // (roles, permissions, setting keys, page records) — never business content.
+// Production: add --env "<settings file>" (see docs/DEPLOYMENT-VERCEL.md).
 import fs from "node:fs";
 import path from "node:path";
 import { ROOT, connect } from "./_shared.mjs";

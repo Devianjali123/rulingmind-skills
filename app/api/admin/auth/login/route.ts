@@ -10,7 +10,7 @@ export const POST = handle(async (req) => {
   assertSameOrigin(req);
   const ip = clientIp(req.headers);
   try {
-    enforceRateLimit("login", ip);
+    await enforceRateLimit("login", ip);
   } catch (err) {
     await logSecurityEvent("login_rate_limited", "warning", { path: requestPath(req) });
     throw err;

@@ -1,6 +1,12 @@
 #!/usr/bin/env node
 // Applies database/migrations/*.sql in filename order and records each one in
-// schema_migrations. Usage: npm run db:migrate   |   npm run db:migrate -- --status
+// schema_migrations.
+//
+// Local development:   npm run db:migrate            (settings from .env.local)
+//                      npm run db:migrate -- --status
+// Production database: npm run db:migrate -- --env "C:\path\outside\project\production-db.env"
+//   Only that file is used; you are asked to type the database name first
+//   (or add --confirm=<database name>). See docs/DEPLOYMENT-VERCEL.md.
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -9,7 +15,7 @@ import { ROOT, connect } from "./_shared.mjs";
 const dir = path.join(ROOT, "database", "migrations");
 const statusOnly = process.argv.includes("--status");
 
-const conn = await connect({ migrator: true, multipleStatements: true });
+const conn = await connect({ migrator: true, multipleStatements: true, readOnly: statusOnly });
 try {
   await conn.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
     version    VARCHAR(150) NOT NULL PRIMARY KEY,

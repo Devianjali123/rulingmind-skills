@@ -23,8 +23,26 @@ export function dbConfig() {
     database: process.env.DATABASE_NAME || "",
     /** "true" (verify certificate), "self-signed" (local dev only) or off. */
     sslMode: (process.env.DATABASE_SSL === "true" ? "verify" : process.env.DATABASE_SSL === "self-signed" ? "self-signed" : "off") as "verify" | "self-signed" | "off",
-    sslCaPath: process.env.DATABASE_SSL_CA || "",
+    /** CA certificate: the PEM text itself, or a path to a .pem file. */
+    sslCa: process.env.DATABASE_SSL_CA || "",
+    /** Connections per running copy of the site (1–20, default 5). */
+    poolSize: poolSize(process.env.DATABASE_POOL_SIZE),
   };
+}
+
+export function poolSize(raw: string | undefined): number {
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 1 && n <= 20 ? n : 5;
+}
+
+/** True when running on Vercel (set automatically by the platform). */
+export function isVercel(): boolean {
+  return Boolean(process.env.VERCEL);
+}
+
+/** Vercel Blob read-write token (added automatically when a Blob store is connected). */
+export function blobToken(): string | null {
+  return process.env.BLOB_READ_WRITE_TOKEN || null;
 }
 
 /** Secret used to key hashes of IPs/emails (data minimisation). */

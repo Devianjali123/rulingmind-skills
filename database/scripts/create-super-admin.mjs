@@ -6,8 +6,13 @@
 // - Non-interactive (CI/tests): pipe lines on stdin: email, name, password and,
 //   optionally, the confirmation (defaults to the password).
 // No default password exists anywhere in the codebase.
+// Production: add --env "<settings file>" (see docs/DEPLOYMENT-VERCEL.md). The
+// target database is shown and confirmed before any question is asked.
 import { connect, hashPassword, passwordProblems } from "./_shared.mjs";
 import { createPrompter, PromptCancelled } from "./_prompt.mjs";
+
+// Decide (and confirm) the target database first, before asking for a password.
+const conn = await connect();
 
 async function readAnswers() {
   const prompt = createPrompter();
@@ -28,6 +33,7 @@ try {
 } catch (err) {
   if (err instanceof PromptCancelled) {
     console.error("Cancelled. Nothing was saved.");
+    await conn.end();
     process.exit(130);
   }
   throw err;
@@ -54,7 +60,6 @@ if (problems.length) {
   process.exit(1);
 }
 
-const conn = await connect();
 try {
   const [[existing]] = await conn.query(
     `SELECT COUNT(*) AS n FROM admin_users u

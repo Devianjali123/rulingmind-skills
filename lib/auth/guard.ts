@@ -45,7 +45,7 @@ export async function requireAdminApi(
     });
     throw forbidden();
   }
-  if (req.method !== "GET" && req.method !== "HEAD") enforceRateLimit("adminMutation", String(session.user.id));
+  if (req.method !== "GET" && req.method !== "HEAD") await enforceRateLimit("adminMutation", String(session.user.id));
   return session;
 }
 

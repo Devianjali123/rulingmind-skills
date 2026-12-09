@@ -8,7 +8,7 @@ import { createDataRequest } from "@/services/privacy";
 export const POST = handle(async (req) => {
   assertSameOrigin(req);
   const ip = clientIp(req.headers);
-  enforceRateLimit("privacyRequest", ip);
+  await enforceRateLimit("privacyRequest", ip);
   const input = await readJson(req, dataRequestSchema, 16 * 1024);
   const result = await createDataRequest(input, { ipHash: hashIp(ip) });
   return ok(result, result.duplicate ? 200 : 201);

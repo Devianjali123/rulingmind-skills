@@ -9,7 +9,7 @@ import { verifyMfaLogin } from "@/services/auth";
 export const POST = handle(async (req) => {
   const session = await requireAdminApi(req, undefined, { allowMfaPending: true });
   if (!session.mfaPending) return ok({ verified: true });
-  enforceRateLimit("mfa", String(session.user.id));
+  await enforceRateLimit("mfa", String(session.user.id));
   const { code } = await readJson(req, mfaCodeSchema, 1024);
   const ip = clientIp(req.headers);
   const verified = await verifyMfaLogin(session, code, { ipHash: hashIp(ip), userAgent: userAgent(req.headers), path: requestPath(req) });

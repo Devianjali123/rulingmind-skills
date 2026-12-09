@@ -13,7 +13,7 @@ const schema = z.discriminatedUnion("action", [
 /** POST /api/admin/account/mfa — enrol in / disable TOTP multi-factor authentication. */
 export const POST = handle(async (req) => {
   const session = await requireAdminApi(req);
-  enforceRateLimit("mfa", `setup:${session.user.id}`);
+  await enforceRateLimit("mfa", `setup:${session.user.id}`);
   const input = await readJson(req, schema, 2048);
   if (input.action === "begin") return ok(await beginMfaSetup(session));
   if (input.action === "confirm") {

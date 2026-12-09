@@ -5,7 +5,7 @@ import { searchCourses } from "@/services/catalogue";
 
 /** GET /api/courses — public catalogue search (same filters as /courses). */
 export const GET = handle(async (req) => {
-  enforceRateLimit("publicRead", clientIp(req.headers));
+  await enforceRateLimit("publicRead", clientIp(req.headers));
   const sp = new URL(req.url).searchParams;
   const result = await searchCourses({
     q: sp.get("q") ?? undefined,

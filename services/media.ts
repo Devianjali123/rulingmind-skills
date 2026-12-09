@@ -1,13 +1,12 @@
 import "server-only";
 import crypto from "node:crypto";
-import fs from "node:fs/promises";
 import path from "node:path";
 import { badRequest, conflict, notFound } from "@/lib/api";
 import { query, queryOne, run } from "@/lib/db";
-import { uploadDir } from "@/lib/env";
 import type { AdminSession } from "@/lib/auth/session";
 import { logActivity } from "@/lib/security/audit";
-import { MAX_UPLOAD_BYTES, SAFE_STORED_NAME, detectImageType, imageDimensions } from "@/lib/security/upload";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, SAFE_STORED_NAME, detectImageType, imageDimensions } from "@/lib/security/upload";
+import { mediaStore } from "@/lib/storage/media-store";
 
 export interface MediaRow {
   id: number;
@@ -21,10 +20,6 @@ export interface MediaRow {
   usage_rights: string | null;
   created_at: Date;
   uploaded_by_name: string | null;
-}
-
-export function mediaRoot(): string {
-  return path.resolve(/*turbopackIgnore: true*/ process.cwd(), uploadDir());
 }
 
 export async function listMedia(): Promise<MediaRow[]> {
@@ -42,16 +37,15 @@ export async function listMediaOptions(): Promise<{ id: number; label: string }[
 }
 
 export async function saveUpload(file: File, meta: { altText: string; usageRights: string | null }, session: AdminSession) {
-  if (file.size > MAX_UPLOAD_BYTES) throw badRequest("Images must be 5 MB or smaller");
+  if (file.size > MAX_UPLOAD_BYTES) throw badRequest(`Images must be ${MAX_UPLOAD_LABEL} or smaller`);
   if (file.size === 0) throw badRequest("The file is empty");
   const buf = new Uint8Array(await file.arrayBuffer());
   const type = detectImageType(buf);
   if (!type) throw badRequest("Only JPEG, PNG, WebP or GIF images are accepted");
   const dims = imageDimensions(buf, type.mime);
   const fileName = `${crypto.randomBytes(16).toString("hex")}.${type.ext}`;
-  const dir = mediaRoot();
-  await fs.mkdir(dir, { recursive: true });
-  await fs.writeFile(path.join(/*turbopackIgnore: true*/ dir, fileName), buf, { flag: "wx" });
+  const store = mediaStore();
+  await store.save(fileName, buf, type.mime);
   const originalName = path.basename(file.name || "upload").replace(/[^\w.\- ]+/g, "_").slice(0, 255);
   try {
     const res = await run(
@@ -62,7 +56,7 @@ export async function saveUpload(file: File, meta: { altText: string; usageRight
     await logActivity(session.user.id, "media.upload", `Uploaded image “${originalName}”`, { entityType: "media", entityId: res.insertId });
     return { id: res.insertId, fileName };
   } catch (err) {
-    await fs.unlink(path.join(/*turbopackIgnore: true*/ dir, fileName)).catch(() => {});
+    await store.remove(fileName).catch((cleanupErr) => console.error("[media] could not remove orphaned upload", fileName, cleanupErr));
     throw err;
   }
 }
@@ -83,6 +77,10 @@ export async function deleteMedia(id: number, session: AdminSession) {
   );
   if (Number(usage.n) > 0) throw conflict("This image is in use. Remove it from content first.");
   await run("DELETE FROM media_assets WHERE id = ?", [id]);
-  if (SAFE_STORED_NAME.test(row.file_name)) await fs.unlink(path.join(/*turbopackIgnore: true*/ mediaRoot(), row.file_name)).catch(() => {});
+  if (SAFE_STORED_NAME.test(row.file_name)) {
+    await mediaStore()
+      .remove(row.file_name)
+      .catch((err) => console.error("[media] database record deleted but the file could not be removed", row.file_name, err));
+  }
   await logActivity(session.user.id, "media.delete", `Deleted image “${row.original_name}”`, { entityType: "media", entityId: id });
 }

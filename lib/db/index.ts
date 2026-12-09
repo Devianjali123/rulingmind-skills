@@ -1,7 +1,8 @@
 import "server-only";
-import fs from "node:fs";
+import { attachDatabasePool } from "@vercel/functions";
 import mysql, { type Pool, type PoolConnection, type ResultSetHeader } from "mysql2/promise";
-import { dbConfig, isDatabaseConfigured } from "@/lib/env";
+import { sslOptions } from "@/lib/db/ssl";
+import { dbConfig, isDatabaseConfigured, isVercel } from "@/lib/env";
 
 /**
  * MySQL access layer.
@@ -15,15 +16,6 @@ export class DatabaseUnavailableError extends Error {
     super(message);
     this.name = "DatabaseUnavailableError";
   }
-}
-
-function sslOptions(mode: "verify" | "self-signed" | "off", caPath: string) {
-  if (mode === "verify") return { rejectUnauthorized: true, ...(caPath ? { ca: fs.readFileSync(/*turbopackIgnore: true*/ caPath) } : {}) };
-  if (mode === "self-signed") {
-    if (process.env.NODE_ENV === "production") throw new Error('DATABASE_SSL="self-signed" is not allowed in production');
-    return { rejectUnauthorized: false };
-  }
-  return undefined;
 }
 
 type Param = string | number | boolean | Date | Buffer | null | undefined;
@@ -40,7 +32,13 @@ export function getPool(): Pool {
       user: cfg.user,
       password: cfg.password,
       database: cfg.database,
-      connectionLimit: 10,
+      // Per running copy of the site. On Vercel several copies run at once, so
+      // keep this small (DATABASE_POOL_SIZE) and well below the database's
+      // connection limit. Idle connections are closed after 30 seconds.
+      connectionLimit: cfg.poolSize,
+      maxIdle: Math.min(2, cfg.poolSize),
+      idleTimeout: 30_000,
+      enableKeepAlive: true,
       waitForConnections: true,
       queueLimit: 100,
       connectTimeout: 5000,
@@ -49,11 +47,14 @@ export function getPool(): Pool {
       decimalNumbers: true,
       supportBigNumbers: true,
       multipleStatements: false,
-      ssl: sslOptions(cfg.sslMode, cfg.sslCaPath),
+      ssl: sslOptions(cfg.sslMode, cfg.sslCa),
     });
     g.__rmPool.on("connection", (conn) => {
       conn.query("SET time_zone = '+00:00'");
     });
+    // On Vercel (Fluid compute), release idle connections before the function
+    // is suspended so they are not left open on the database server.
+    if (isVercel()) attachDatabasePool(g.__rmPool);
   }
   return g.__rmPool;
 }

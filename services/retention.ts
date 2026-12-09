@@ -1,10 +1,11 @@
 import "server-only";
 import { run } from "@/lib/db";
 import { logActivity } from "@/lib/security/audit";
+import { pruneRateLimits } from "@/services/rate-limits";
 import { getNumberSetting } from "@/services/settings";
 
 /**
- * Data-retention job (run daily via POST /api/cron/retention, or manually by a
+ * Data-retention job (run daily via /api/cron/retention — Vercel Cron — or manually by a
  * Super Admin). Retention periods are configurable site settings and must be
  * confirmed by the business and legal reviewer.
  */
@@ -16,6 +17,8 @@ export interface RetentionResult {
   resetTokensDeleted: number;
   activityLogsDeleted: number;
   securityEventsDeleted: number;
+  /** Old shared rate-limit counts (migration 008); 0 when that table does not exist. */
+  rateLimitRowsDeleted: number;
 }
 
 export async function runRetention(actorId: number | null): Promise<RetentionResult> {
@@ -53,6 +56,7 @@ export async function runRetention(actorId: number | null): Promise<RetentionRes
   const sessions = await run("DELETE FROM sessions WHERE expires_at < UTC_TIMESTAMP() - INTERVAL 7 DAY OR revoked_at < UTC_TIMESTAMP() - INTERVAL 7 DAY");
   const tokens = await run("DELETE FROM password_reset_tokens WHERE expires_at < UTC_TIMESTAMP() - INTERVAL 7 DAY");
   const activity = await run(`DELETE FROM admin_activity_logs WHERE created_at < UTC_TIMESTAMP() - INTERVAL ${Math.trunc(logMonths)} MONTH`);
+  const rateLimitRows = await pruneRateLimits();
   const security = await run(`DELETE FROM security_events WHERE created_at < UTC_TIMESTAMP() - INTERVAL ${Math.trunc(logMonths)} MONTH`);
 
   const result: RetentionResult = {
@@ -63,6 +67,7 @@ export async function runRetention(actorId: number | null): Promise<RetentionRes
     resetTokensDeleted: tokens.affectedRows,
     activityLogsDeleted: activity.affectedRows,
     securityEventsDeleted: security.affectedRows,
+    rateLimitRowsDeleted: rateLimitRows,
   };
   await logActivity(actorId, "maintenance.retention", "Ran the data-retention job", { entityType: "maintenance", metadata: { ...result } });
   return result;

@@ -21,16 +21,23 @@ Detailed instructions already live in [SETUP.md](SETUP.md), [SECURITY.md](SECURI
 
 ## 3. Hosting
 
-- [ ] Choose a host that runs a long-lived Node.js ≥ 20.9 process (`npm run build`, then `npm start`) with **persistent disk** for `UPLOAD_DIR`.
-- [ ] One instance to start with. Rate limits are kept in memory per process; see the [limitations in SETUP.md](SETUP.md#limitations-to-know).
-- [ ] Use a process manager or a container restart policy, plus a health check on `/api/health`.
-- [ ] Use a staging environment with its own database for final testing.
+The chosen host is **Vercel**. Step-by-step instructions: [DEPLOYMENT-VERCEL.md](DEPLOYMENT-VERCEL.md).
+
+- [ ] Confirm the Vercel plan (Hobby is non-commercial only).
+- [ ] Create a **private Vercel Blob** store for image uploads and connect it to Production. Vercel's disk is temporary; without Blob, uploads are refused.
+- [ ] Apply migration **008** to the production database so rate limits are shared across Vercel's running copies.
+- [ ] Turn on Deployment Protection for Preview deployments; give Preview no production secrets.
+- [ ] Check the daily retention cron job (in `vercel.json`) after the first deployment.
+- [ ] Health check: `/api/health`.
+
+On a different host instead, run a long-lived Node.js ≥ 20.9 process (`npm run build`, then `npm start`) with persistent disk for `UPLOAD_DIR`, or Blob storage.
 
 ## 4. Production MySQL
 
 - [ ] Use managed MySQL 8 with TLS and a verified certificate: `DATABASE_SSL=true`, plus `DATABASE_SSL_CA` if needed. `self-signed` is refused in production by design.
-- [ ] Keep it on a private network, not reachable from the internet.
+- [ ] Vercel's outgoing addresses change, so the database must accept internet connections: require TLS (`REQUIRE SSL`), use strong passwords, and allow-list fixed outgoing IPs only if your plan offers them.
 - [ ] Create the two accounts (application and migrator) with the same split of privileges as in local setup.
+- [ ] Run every database script against production with `--env <settings file outside the project>`. It never falls back to `.env.local` and asks you to type the database name first.
 - [ ] Decide whether to start empty or **move the current local database** (pages, settings and the admin account with MFA). Moving it needs a backup, a restore rehearsal on staging, and owner approval.
 - [ ] Run `npm run db:migrate` and `npm run db:status` with the migrator account, then the seed only on a fresh database.
 - [ ] If starting fresh: create the first admin with `npm run admin:create` on the server, interactively, and enable MFA on first sign-in.
@@ -66,8 +73,11 @@ Set every variable in `.env.example` in the host's secret store; never commit th
 - [ ] `APP_ENCRYPTION_KEY`, `IP_HASH_SECRET` and `CRON_SECRET`.
   - **Generate new values for production.** Never reuse the development ones.
   - Note: `APP_ENCRYPTION_KEY` encrypts MFA secrets. If the local database is moved to production, the key must move with it, or every admin must re-enrol MFA. Decide this before migrating.
-- [ ] `TRUSTED_IP_HEADER`: only when behind Cloudflare.
-- [ ] `SMTP_*` and `UPLOAD_DIR` (persistent path).
+- [ ] `TRUSTED_IP_HEADER`: `x-forwarded-for` on Vercel (required, or every visitor shares one rate-limit count). Revisit if Cloudflare is put in front.
+- [ ] `SMTP_*`.
+- [ ] `BLOB_READ_WRITE_TOKEN` (added by Vercel when the Blob store is connected). `UPLOAD_DIR` is not used on Vercel.
+- [ ] `DATABASE_SSL_CA`: on Vercel, paste the certificate text, not a file path. `DATABASE_POOL_SIZE` is optional (default 5).
+- [ ] Set every variable for **Production only**, not Preview.
 - [ ] Do not set `TEST_DATABASE_NAME` in production.
 
 ## 9. Backup and recovery

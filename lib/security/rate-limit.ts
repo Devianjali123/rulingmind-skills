@@ -1,9 +1,10 @@
 /**
  * In-memory sliding-window rate limiter.
  *
- * LIMITATION: state is per server process. For multi-instance production
- * deployments, pair this with Cloudflare rate-limiting rules (see
- * docs/SECURITY.md) or swap the store for Redis.
+ * State is per server process. Sign-in, MFA, password-reset and form limits
+ * are shared across all running copies through MySQL once migration 008 is
+ * applied (services/rate-limits.ts); this limiter is the fallback before then,
+ * and the store for high-volume policies (public reads, admin edits).
  */
 export interface RateLimitResult {
   ok: boolean;

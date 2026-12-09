@@ -21,6 +21,8 @@
     "verify": "npm run lint && npm run typecheck && npm test && npm run build"
   },
   "dependencies": {
+    "@vercel/blob": "^2.9.0",
+    "@vercel/functions": "^3.12.2",
     "lucide-react": "^1.88.0",
     "motion": "^15.0.1",
     "mysql2": "^3.26.1",
@@ -46,5 +48,10 @@
   },
   "engines": {
     "node": ">=20.9"
+  },
+  "overrides": {
+    "@vercel/cli-config": {
+      "zod": "$zod"
+    }
   }
 }

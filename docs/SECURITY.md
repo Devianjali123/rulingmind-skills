@@ -22,9 +22,9 @@ been verified on a production deployment yet.
 | Sessions | Random 256-bit token; only its SHA-256 hash is stored. The cookie is `HttpOnly`, `SameSite=Strict`, and `Secure` with a `__Host-` prefix in production. Timeouts: 60 minutes idle, 12 hours absolute. The token is rotated after MFA. All sessions are revoked when the password, role or MFA changes, or the user is deactivated. |
 | Authorisation (RBAC) | Permissions are checked on the server in every admin page and API, and reloaded on every request. `proxy.ts` is only a first gate. Handlers see only enquiries assigned to them. Only a Super Admin can grant or modify Super Admin. The last Super Admin cannot be removed. |
 | Account setup | No default password exists. The first Super Admin is created interactively with `npm run admin:create`. Further admins are invited with single-use links that expire (hash stored). |
-| Rate limiting | Enquiries: 5 per 10 min per IP. Privacy requests: 3 per hour. Login: 10 per 15 min. Password forgot / reset, MFA, admin mutations and the public catalogue API are also limited. Limits are in memory per process (see the limitation below). |
+| Rate limiting | Enquiries: 5 per 10 min per IP. Privacy requests: 3 per hour. Login: 10 per 15 min. Password forgot / reset, MFA, admin mutations and the public catalogue API are also limited. Once migration 008 is applied, the sign-in, MFA, password-reset and form limits are counted in MySQL and shared by every running copy of the site. Only keyed hashes are stored, never raw IP addresses. Before 008, and for the catalogue API and admin edits, limits are kept in memory per process. |
 | Spam | Honeypot field, minimum time to fill the form, idempotency key, and duplicate-content check. |
-| Uploads | Images only, identified by their content (magic bytes), not their name. SVG is refused. Maximum 5 MB. Stored outside `public/` under random names, and served only through `/media/[file]` with `nosniff`, a sandbox CSP and a strict file-name pattern (no path traversal). Alt text is required. |
+| Uploads | Images only, identified by their content (magic bytes), not their name. SVG is refused. Maximum 4 MB, to fit Vercel's request limit. Stored under random names outside `public/`: in a private Vercel Blob store in production, or on disk in local development. Served only through `/media/[file]` with `nosniff`, a sandbox CSP and a strict file-name pattern (no path traversal). Alt text is required. |
 | CSV export | Cells beginning with `= + - @` tab or CR are prefixed to stop spreadsheet formulas running. Exports need `enquiries.export` and are logged. |
 | Secrets | Server-only modules (`server-only`). No secret uses a `NEXT_PUBLIC_` variable. `.env*` files are git-ignored. Separate database accounts for the app (data only) and for migrations (schema). TLS to MySQL. |
 | Logging | `admin_activity_logs` records who changed what. `security_events` records logins, failures, lockouts, CSRF and permission denials, password and MFA changes, and invalid tokens. IPs are stored as keyed hashes. |
@@ -59,7 +59,7 @@ Cloudflare is not configured, so none of its protections are in place. When the 
 
 ## Known limitations
 
-- **Rate limits are in memory**: they reset on restart and are per instance. Use Cloudflare rules or Redis for strict limits.
+- **Rate limits**: shared through MySQL once migration 008 is applied. Without it they are in memory, reset on restart and counted per instance. The shared count uses a sliding-window estimate, accurate to about a request. On Vercel, `TRUSTED_IP_HEADER=x-forwarded-for` is required, or all visitors share one count.
 - **No CAPTCHA**: the forms rely on honeypot, timing and rate limits. Add Turnstile if spam appears.
 - **No offline MFA codes**: there are no recovery codes yet. A lost device needs an admin to reset MFA.
 - **No malware scanning of uploads**: risk is reduced because only staff with `media.manage` can upload, and only image types are accepted.

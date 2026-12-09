@@ -1,7 +1,7 @@
 import "server-only";
 import { ApiError } from "@/lib/api";
 import { siteUrl } from "@/lib/env";
-import { RATE_LIMITS, limiter } from "@/lib/security/rate-limit";
+import { checkRateLimit, type RateLimitPolicy } from "@/services/rate-limits";
 
 const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
@@ -42,9 +42,9 @@ export function assertSameOrigin(req: Request) {
   }
 }
 
-export function enforceRateLimit(policy: keyof typeof RATE_LIMITS, key: string) {
-  const { limit, windowMs } = RATE_LIMITS[policy];
-  const r = limiter.check(`${policy}:${key}`, limit, windowMs);
+/** Throws 429 when the policy's limit is exceeded. Shared across server copies once migration 008 is applied. */
+export async function enforceRateLimit(policy: RateLimitPolicy, key: string) {
+  const r = await checkRateLimit(policy, key);
   if (!r.ok) {
     throw new ApiError(
       429,

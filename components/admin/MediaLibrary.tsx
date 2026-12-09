@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useRef, useState } from "react";
 import ActionButton from "@/components/admin/ActionButton";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/security/upload";
 import { AdminButton, Card, FormMessage, TextInput } from "@/components/admin/fields";
 import { useAdminApi } from "@/hooks/useAdminApi";
 
@@ -49,7 +50,7 @@ export default function MediaLibrary({ items }: { items: Media[] }) {
     const file = fileRef.current?.files?.[0];
     const errs: Record<string, string> = {};
     if (!file) errs.file = "Choose an image";
-    else if (file.size > 5 * 1024 * 1024) errs.file = "Images must be 5 MB or smaller";
+    else if (file.size > MAX_UPLOAD_BYTES) errs.file = `Images must be ${MAX_UPLOAD_LABEL} or smaller`;
     if (!alt.trim()) errs.altText = "Describe the image for screen-reader users";
     setErrors(errs);
     if (Object.keys(errs).length) return;
@@ -84,7 +85,7 @@ export default function MediaLibrary({ items }: { items: Media[] }) {
               Image file <span className="text-red-700" aria-hidden="true">*</span>
             </label>
             <input id="media-file" ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="mt-1 block w-full text-sm" aria-describedby="media-file-hint media-file-error" aria-invalid={errors.file ? true : undefined} />
-            <p id="media-file-hint" className="mt-0.5 text-xs text-slate-500">JPEG, PNG, WebP or GIF, up to 5 MB. SVG is not accepted.</p>
+            <p id="media-file-hint" className="mt-0.5 text-xs text-slate-500">JPEG, PNG, WebP or GIF, up to {MAX_UPLOAD_LABEL}. SVG is not accepted.</p>
             {errors.file && <p id="media-file-error" className="mt-1 text-xs font-medium text-red-700">{errors.file}</p>}
           </div>
           <TextInput label="Alt text" required value={alt} onChange={setAlt} error={errors.altText} maxLength={300} />

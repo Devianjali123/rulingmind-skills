@@ -15,6 +15,8 @@ since been edited. To change the schema, add a new file; never edit an applied o
 | `004_logs_settings.sql` | `admin_activity_logs`, `security_events`, `site_settings` |
 | `005_mfa_replay.sql` | adds `admin_users.mfa_last_step` (one-time use of MFA codes) |
 | `006_cms_blocks_navigation_enquiry_followup.sql` | additive only, see below |
+| `007_cms_site_chrome.sql` | additive only: `pages.hero_eyebrow`, `hero_secondary_label`, `hero_secondary_href`; `courses.sort_order`; header/footer setting keys (`INSERT IGNORE`) |
+| `008_shared_rate_limits.sql` | additive only: new table `rate_limit_hits`, see below |
 
 ### 006: CMS sections, custom pages, navigation drafts, enquiry follow-up
 
@@ -25,7 +27,30 @@ Additive: no table is dropped, no column is removed, and no existing row is chan
 - `enquiries.status`: the ENUM gains `contacted` and `converted`. `responded` is kept so existing records stay valid. New column `follow_up_at` (DATE) plus index `idx_enquiries_follow_up`.
 - `site_settings`: four keys are inserted if missing: `navigation.draft` (unpublished menu; `navigation.main` remains the live menu), `contact.map_query`, `contact.map_enabled` (`false`) and `links.lms_unavailable_message`. All start empty or off.
 
+### 008: Shared rate limits
+
+Additive: creates one new table (`CREATE TABLE IF NOT EXISTS`); nothing else is changed.
+
+- `rate_limit_hits (bucket, key_hash, window_start, hits, updated_at)`, primary key `(bucket, key_hash, window_start)`, index on `window_start`.
+- Holds counts per time window for sign-in, MFA, password reset and the public forms, so every running copy of the site shares one count (needed on Vercel). The window is the policy's period: 10, 15 or 60 minutes.
+- `key_hash` is a keyed HMAC of the limited value (an IP address or admin id), never the raw value.
+- The daily retention job deletes rows older than two days.
+- Until 008 is applied, the code detects the missing table and keeps using in-memory limits.
+
 The migration tool also creates `schema_migrations`.
+
+### Which database a script changes
+
+`db:migrate`, `db:seed` and `admin:create` print the target (`user@host:port/database` and TLS mode) before doing anything.
+
+- **Local development** (no options): settings come from `.env.local`, then `.env`. Variables already set in the shell win, e.g. `DATABASE_NAME=rulingmind_skills_test npm run db:migrate`.
+- **Production or any other server**: add `--env <file>`, e.g. `npm run db:migrate -- --env "C:\…\production-db.env"`.
+  - Only that file supplies database settings; nothing falls back to `.env.local`.
+  - `DATABASE_HOST`, `DATABASE_NAME`, `DATABASE_USER` and `DATABASE_SSL=true` must be in the file.
+  - You must type the database name to continue, or pass `--confirm=<name>`.
+- **Non-local host:** a change to a database that isn't on this computer always needs that confirmation. `--status` is read-only and doesn't ask.
+
+See [DEPLOYMENT-VERCEL.md](DEPLOYMENT-VERCEL.md).
 
 ## Seeds (`npm run db:seed`, idempotent)
 

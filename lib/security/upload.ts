@@ -3,7 +3,9 @@
  * by the client-supplied name or MIME type. SVG is deliberately NOT accepted
  * (it can carry script).
  */
-export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+// 4 MB keeps a whole upload request under Vercel's 4.5 MB function body limit.
+export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
+export const MAX_UPLOAD_LABEL = "4 MB";
 
 export type ImageType = { mime: "image/jpeg" | "image/png" | "image/webp" | "image/gif"; ext: string };
 
